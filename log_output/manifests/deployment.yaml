@@ -12,14 +12,33 @@ spec:
       labels:
         app: log-output
     spec:
+      volumes:
+        - name: shared-files
+          emptyDir: {}
       containers:
-        - name: log-output
+        - name: log-output-writer
           image: k3d-registry.localhost:5000/log-output:1.1
           imagePullPolicy: IfNotPresent
           env:
             - name: MODE
-              value: "log"
+              value: "writer"
+            - name: LOG_FILE
+              value: "/usr/src/app/files/timestamp.txt"
+          volumeMounts:
+            - name: shared-files
+              mountPath: /usr/src/app/files
+        - name: log-output-reader
+          image: k3d-registry.localhost:5000/log-output:1.1
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: MODE
+              value: "reader"
+            - name: LOG_FILE
+              value: "/usr/src/app/files/timestamp.txt"
             - name: PORT
               value: "3000"
           ports:
             - containerPort: 3000
+          volumeMounts:
+            - name: shared-files
+              mountPath: /usr/src/app/files
