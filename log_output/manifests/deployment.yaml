@@ -15,6 +15,9 @@ spec:
       volumes:
         - name: shared-files
           emptyDir: {}
+        - name: shared-data
+          persistentVolumeClaim:
+            claimName: shared-claim
       containers:
         - name: log-output-writer
           image: k3d-registry.localhost:5000/log-output:1.1
@@ -35,6 +38,8 @@ spec:
               value: "reader"
             - name: LOG_FILE
               value: "/usr/src/app/files/timestamp.txt"
+            - name: COUNT_FILE
+              value: "/usr/src/app/data/pingpongs.txt"
             - name: PORT
               value: "3000"
           ports:
@@ -42,3 +47,5 @@ spec:
           volumeMounts:
             - name: shared-files
               mountPath: /usr/src/app/files
+            - name: shared-data
+              mountPath: /usr/src/app/data

@@ -12,6 +12,10 @@ spec:
       labels:
         app: pingpong
     spec:
+      volumes:
+        - name: shared-data
+          persistentVolumeClaim:
+            claimName: shared-claim
       containers:
         - name: pingpong
           image: k3d-registry.localhost:5000/pingpong:1.9
@@ -19,5 +23,10 @@ spec:
           env:
             - name: PORT
               value: "3001"
+            - name: COUNT_FILE
+              value: "/usr/src/app/data/pingpongs.txt"
           ports:
             - containerPort: 3001
+          volumeMounts:
+            - name: shared-data
+              mountPath: /usr/src/app/data
