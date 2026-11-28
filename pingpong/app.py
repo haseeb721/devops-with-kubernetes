@@ -1,28 +1,74 @@
-"""Ping-pong application - MOOC.fi DevOps with Kubernetes, Chapter 3 (ex. 2.1).
+"""Ping-pong application - MOOC.fi DevOps with Kubernetes, Chapter 3 (ex. 2.7).
 
-GET /pingpong answers "pong N" and increases the counter (in memory only:
-the shared volume from ex. 1.11 was removed in 2.1, persistence returns
-in ex. 2.7 with a Postgres database).
-GET /pongs answers the current counter value without incrementing it, so
-the Log output app can fetch it over HTTP instead of reading a shared file.
-Written from scratch for this course; Python standard library only.
+GET /pingpong answers "pong N" and increases the counter, GET /pongs
+answers the current counter value without incrementing it (for the
+Log output app). Since ex. 2.7 the counter lives in a Postgres database
+(StatefulSet postgres-ss, ex. 2.7) instead of memory, so it survives pod
+restarts. Connection settings come from the postgres-config ConfigMap
+(host, port, user, database) and the postgres-secret Secret (password).
+Written from scratch for this course; psycopg2 is the only extra dependency.
 """
 import os
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import psycopg2
 
 PORT = int(os.environ.get("PORT", "3001"))
 
-counter = 0
+DB = {
+    "host": os.environ.get("PGHOST", "postgres-svc"),
+    "port": int(os.environ.get("PGPORT", "5432")),
+    "user": os.environ.get("PGUSER", "postgres"),
+    "password": os.environ.get("PGPASSWORD", "example"),
+    "dbname": os.environ.get("PGDATABASE", "postgres"),
+}
+
 lock = threading.Lock()
+
+
+def connect():
+    """Connect to Postgres, retrying until it is up (it may start later)."""
+    for attempt in range(30):
+        try:
+            conn = psycopg2.connect(**DB)
+            conn.autocommit = True
+            return conn
+        except Exception as e:  # noqa: BLE001 - retry on any connection error
+            print(f"DB connect attempt {attempt + 1} failed: {e}", flush=True)
+            time.sleep(2)
+    raise RuntimeError("could not connect to Postgres after 30 attempts")
+
+
+conn = connect()
+with conn.cursor() as cur:
+    cur.execute(
+        "CREATE TABLE IF NOT EXISTS counter"
+        " (id INTEGER PRIMARY KEY, value INTEGER NOT NULL DEFAULT 0)"
+    )
+    cur.execute("INSERT INTO counter (id, value) VALUES (1, 0) ON CONFLICT (id) DO NOTHING")
+
+
+def read_count():
+    with conn.cursor() as cur:
+        cur.execute("SELECT value FROM counter WHERE id = 1")
+        return cur.fetchone()[0]
+
+
+def bump_count():
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE counter SET value = value + 1 WHERE id = 1 RETURNING value"
+        )
+        return cur.fetchone()[0]
 
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        global counter
         if self.path == "/pongs":
             with lock:
-                body = str(counter).encode()
+                body = str(read_count()).encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/plain")
             self.send_header("Content-Length", str(len(body)))
@@ -30,8 +76,7 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
         elif self.path in ("/pingpong", "/"):
             with lock:
-                counter += 1
-                body = f"pong {counter}".encode()
+                body = f"pong {bump_count()}".encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/plain")
             self.send_header("Content-Length", str(len(body)))

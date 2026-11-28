@@ -15,10 +15,35 @@ spec:
     spec:
       containers:
         - name: pingpong
-          image: k3d-registry.localhost:5000/pingpong:2.1
+          image: k3d-registry.localhost:5000/pingpong:2.7
           imagePullPolicy: IfNotPresent
           env:
             - name: PORT
               value: "3001"
+            - name: PGHOST
+              valueFrom:
+                configMapKeyRef:
+                  name: postgres-config
+                  key: PGHOST
+            - name: PGPORT
+              valueFrom:
+                configMapKeyRef:
+                  name: postgres-config
+                  key: PGPORT
+            - name: PGUSER
+              valueFrom:
+                configMapKeyRef:
+                  name: postgres-config
+                  key: PGUSER
+            - name: PGDATABASE
+              valueFrom:
+                configMapKeyRef:
+                  name: postgres-config
+                  key: PGDATABASE
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
           ports:
             - containerPort: 3001
