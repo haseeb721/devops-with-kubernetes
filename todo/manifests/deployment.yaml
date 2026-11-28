@@ -12,6 +12,10 @@ spec:
       labels:
         app: todo
     spec:
+      volumes:
+        - name: todo-image
+          persistentVolumeClaim:
+            claimName: todo-image-claim
       containers:
         - name: todo
           image: k3d-registry.localhost:5000/todo:1.2
@@ -19,5 +23,12 @@ spec:
           env:
             - name: PORT
               value: "3000"
+            - name: SHOW_IMAGE
+              value: "true"
+            - name: IMAGE_FILE
+              value: "/usr/src/app/files/image.jpg"
           ports:
             - containerPort: 3000
+          volumeMounts:
+            - name: todo-image
+              mountPath: /usr/src/app/files
