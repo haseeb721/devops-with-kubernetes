@@ -19,3 +19,7 @@ spec:
           env:
             - name: MODE
               value: "log"
+            - name: PORT
+              value: "3000"
+          ports:
+            - containerPort: 3000
