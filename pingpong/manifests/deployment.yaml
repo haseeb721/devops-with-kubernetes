@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pingpong
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pingpong
+  template:
+    metadata:
+      labels:
+        app: pingpong
+    spec:
+      containers:
+        - name: pingpong
+          image: k3d-registry.localhost:5000/pingpong:1.9
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PORT
+              value: "3001"
+          ports:
+            - containerPort: 3001
