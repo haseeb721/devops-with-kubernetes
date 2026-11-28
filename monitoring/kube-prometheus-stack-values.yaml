@@ -1,0 +1,12 @@
+# kube-prometheus-stack values for ex. 2.10.
+# Grafana gets the Loki datasource pre-configured so logs and metrics
+# live in one dashboard. Installed with:
+#   helm install monitoring prometheus-community/kube-prometheus-stack \
+#     -n monitoring -f kube-prometheus-stack-values.yaml
+grafana:
+  adminPassword: prom-operator
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      access: proxy
+      url: http://loki-gateway.monitoring.svc.cluster.local

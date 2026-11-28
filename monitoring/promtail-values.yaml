@@ -1,0 +1,5 @@
+# Promtail values for ex. 2.10 (grafana/promtail chart).
+# Defaults are fine: a DaemonSet that tails pod logs and pushes them to
+# the Loki service in the same namespace (http://loki:3100). Installed with:
+#   helm install promtail grafana/promtail -n monitoring -f promtail-values.yaml
+# (No overrides needed; this file exists so the install is documented.)
