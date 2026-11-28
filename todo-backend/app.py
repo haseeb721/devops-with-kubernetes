@@ -1,38 +1,90 @@
-"""Todo backend service - MOOC.fi DevOps with Kubernetes, Chapter 3 (ex. 2.2).
+"""Todo backend service - MOOC.fi DevOps with Kubernetes, Chapter 3 (ex. 2.8).
 
 The todo application (the course project) is split in two: the todo app
 serves the HTML page and the hourly picture, this service owns the todo
-items. Todos are kept in memory for now (a Postgres database comes in
-ex. 2.8).
+items. Since ex. 2.8 the todos live in a Postgres database (StatefulSet
+todo-postgres-ss) instead of memory, so they survive pod restarts.
+Connection settings come from the todo-postgres-config ConfigMap (host,
+port, user, database) and the todo-postgres-secret Secret (password).
 
   GET  /todos  -> JSON list of {"id": int, "content": str}
   POST /todos  -> form field "todo" (or "content", or JSON {"todo": ...}),
                  creates a todo, answers 201 + the created todo as JSON.
-Written from scratch for this course; Python standard library only.
+Written from scratch for this course; psycopg2 is the only extra dependency.
 """
 import json
 import os
 import threading
+import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import psycopg2
 
 PORT = int(os.environ.get("PORT", "2345"))
 MAX_TODO_LENGTH = 140
 
-todos = [
-    {"id": 1, "content": "Learn Kubernetes"},
-    {"id": 2, "content": "Deploy the todo app"},
-    {"id": 3, "content": "Buy milk"},
-]
-next_id = 4
+DB = {
+    "host": os.environ.get("PGHOST", "todo-postgres-svc"),
+    "port": int(os.environ.get("PGPORT", "5432")),
+    "user": os.environ.get("PGUSER", "postgres"),
+    "password": os.environ.get("PGPASSWORD", "example"),
+    "dbname": os.environ.get("PGDATABASE", "todos"),
+}
+
 lock = threading.Lock()
+
+
+def connect():
+    """Connect to Postgres, retrying until it is up (it may start later)."""
+    for attempt in range(30):
+        try:
+            conn = psycopg2.connect(**DB)
+            conn.autocommit = True
+            return conn
+        except Exception as e:  # noqa: BLE001 - retry on any connection error
+            print(f"DB connect attempt {attempt + 1} failed: {e}", flush=True)
+            time.sleep(2)
+    raise RuntimeError("could not connect to Postgres after 30 attempts")
+
+
+conn = connect()
+with conn.cursor() as cur:
+    cur.execute(
+        "CREATE TABLE IF NOT EXISTS todos"
+        " (id SERIAL PRIMARY KEY, content TEXT NOT NULL,"
+        "  done BOOLEAN NOT NULL DEFAULT FALSE,"
+        "  created_at TIMESTAMPTZ NOT NULL DEFAULT now())"
+    )
+    cur.execute("SELECT COUNT(*) FROM todos")
+    if cur.fetchone()[0] == 0:
+        cur.executemany(
+            "INSERT INTO todos (content) VALUES (%s)",
+            [("Learn Kubernetes",), ("Deploy the todo app",), ("Buy milk",)],
+        )
+
+
+def list_todos():
+    with conn.cursor() as cur:
+        cur.execute("SELECT id, content FROM todos ORDER BY id")
+        return [{"id": row[0], "content": row[1]} for row in cur.fetchall()]
+
+
+def add_todo(content):
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO todos (content) VALUES (%s) RETURNING id, content",
+            (content,),
+        )
+        row = cur.fetchone()
+        return {"id": row[0], "content": row[1]}
 
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path in ("/todos", "/"):
             with lock:
-                body = json.dumps(todos).encode()
+                body = json.dumps(list_todos()).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
@@ -74,11 +126,8 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b"todo longer than 140 characters")
             return
-        global next_id
         with lock:
-            todo = {"id": next_id, "content": content}
-            next_id += 1
-            todos.append(todo)
+            todo = add_todo(content)
         body = json.dumps(todo).encode()
         self.send_response(201)
         self.send_header("Content-Type", "application/json")
