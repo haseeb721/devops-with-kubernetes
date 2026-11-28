@@ -1,0 +1,23 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: wikipedia-todo-cronjob
+  namespace: project
+spec:
+  schedule: "0 * * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: wikipedia-todo
+              image: curlimages/curl:latest
+              imagePullPolicy: IfNotPresent
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  WIKI_URL=$(curl -s -o /dev/null -w "%{url_effective}" -L https://en.wikipedia.org/wiki/Special:Random)
+                  echo "Creating todo: Read $WIKI_URL"
+                  curl -s -X POST --data-urlencode "todo=Read $WIKI_URL" http://todo-backend-svc:2345/todos
+          restartPolicy: OnFailure
