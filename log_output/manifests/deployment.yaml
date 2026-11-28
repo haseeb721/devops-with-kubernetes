@@ -38,6 +38,11 @@ spec:
               value: "/usr/src/app/files/timestamp.txt"
             - name: PINGPONG_URL
               value: "http://pingpong-svc:3001/pongs"
+            - name: MESSAGE
+              valueFrom:
+                configMapKeyRef:
+                  name: log-output-config
+                  key: MESSAGE
             - name: PORT
               value: "3000"
           ports:
