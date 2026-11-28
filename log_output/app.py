@@ -1,4 +1,4 @@
-"""Log output application - MOOC.fi DevOps with Kubernetes, Chapter 2.
+"""Log output application - MOOC.fi DevOps with Kubernetes, Chapter 3.
 
 Modes (env MODE):
   log    - print "<timestamp>: <hash>" every 5 seconds (exercises 1.1-1.9)
@@ -6,12 +6,15 @@ Modes (env MODE):
   reader - read the timestamp from LOG_FILE and print it with the hash (ex. 1.10)
 
 When PORT > 0 an HTTP server answers GET / and /status with the current
-timestamp and hash, plus "Ping / Pongs: N" when COUNT_FILE exists (ex. 1.7, 1.11).
+timestamp and hash, plus "Ping / Pongs: N" (ex. 1.7). Since ex. 2.1 the
+pong count is fetched over HTTP from the Ping-pong app (PINGPONG_URL)
+instead of being read from a shared volume file.
 Written from scratch for this course; Python standard library only.
 """
 import os
 import threading
 import time
+import urllib.request
 import uuid
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -19,7 +22,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 HASH = str(uuid.uuid4())
 MODE = os.environ.get("MODE", "log")
 LOG_FILE = os.environ.get("LOG_FILE", "/usr/src/app/files/timestamp.txt")
-COUNT_FILE = os.environ.get("COUNT_FILE", "/usr/src/app/data/pingpongs.txt")
+PINGPONG_URL = os.environ.get("PINGPONG_URL", "")
+MESSAGE = os.environ.get("MESSAGE", "")
 PORT = int(os.environ.get("PORT", "0"))
 
 
@@ -28,10 +32,12 @@ def now_iso():
 
 
 def read_count():
+    if not PINGPONG_URL:
+        return None
     try:
-        with open(COUNT_FILE) as f:
-            return f.read().strip()
-    except OSError:
+        with urllib.request.urlopen(PINGPONG_URL, timeout=3) as r:
+            return r.read().decode().strip()
+    except Exception:  # noqa: BLE001 - ping-pong may be down, omit the line
         return None
 
 
@@ -42,6 +48,8 @@ class Handler(BaseHTTPRequestHandler):
             n = read_count()
             if n is not None:
                 body += f"Ping / Pongs: {n}\n"
+            if self.path == "/status" and MESSAGE:
+                body += f"Message: {MESSAGE}\n"
             data = body.encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/plain")

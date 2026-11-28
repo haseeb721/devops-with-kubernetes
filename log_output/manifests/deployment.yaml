@@ -15,12 +15,9 @@ spec:
       volumes:
         - name: shared-files
           emptyDir: {}
-        - name: shared-data
-          persistentVolumeClaim:
-            claimName: shared-claim
       containers:
         - name: log-output-writer
-          image: k3d-registry.localhost:5000/log-output:1.1
+          image: k3d-registry.localhost:5000/log-output:2.1
           imagePullPolicy: IfNotPresent
           env:
             - name: MODE
@@ -31,15 +28,15 @@ spec:
             - name: shared-files
               mountPath: /usr/src/app/files
         - name: log-output-reader
-          image: k3d-registry.localhost:5000/log-output:1.1
+          image: k3d-registry.localhost:5000/log-output:2.1
           imagePullPolicy: IfNotPresent
           env:
             - name: MODE
               value: "reader"
             - name: LOG_FILE
               value: "/usr/src/app/files/timestamp.txt"
-            - name: COUNT_FILE
-              value: "/usr/src/app/data/pingpongs.txt"
+            - name: PINGPONG_URL
+              value: "http://pingpong-svc:3001/pongs"
             - name: PORT
               value: "3000"
           ports:
@@ -47,5 +44,3 @@ spec:
           volumeMounts:
             - name: shared-files
               mountPath: /usr/src/app/files
-            - name: shared-data
-              mountPath: /usr/src/app/data
