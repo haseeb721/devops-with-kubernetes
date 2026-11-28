@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: todo-config
+  namespace: project
+data:
+  SHOW_IMAGE: "true"
+  TODO_BACKEND_URL: "http://todo-backend-svc:2345"
+  BACKEND_PORT: "2345"

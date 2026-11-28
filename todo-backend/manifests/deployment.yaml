@@ -19,6 +19,9 @@ spec:
           imagePullPolicy: IfNotPresent
           env:
             - name: PORT
-              value: "2345"
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-config
+                  key: BACKEND_PORT
           ports:
             - containerPort: 2345
