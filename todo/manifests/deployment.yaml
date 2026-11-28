@@ -18,7 +18,7 @@ spec:
             claimName: todo-image-claim
       containers:
         - name: todo
-          image: k3d-registry.localhost:5000/todo:1.2
+          image: k3d-registry.localhost:5000/todo:2.2
           imagePullPolicy: IfNotPresent
           env:
             - name: PORT
@@ -27,6 +27,8 @@ spec:
               value: "true"
             - name: IMAGE_FILE
               value: "/usr/src/app/files/image.jpg"
+            - name: TODO_BACKEND_URL
+              value: "http://todo-backend-svc:2345"
           ports:
             - containerPort: 3000
           volumeMounts:
