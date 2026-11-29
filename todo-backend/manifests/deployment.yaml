@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: todo-backend
-          image: k3d-registry.localhost:5000/todo-backend:4.1
+          image: k3d-registry.localhost:5000/todo-backend:4.5
           imagePullPolicy: IfNotPresent
           env:
             - name: PORT

@@ -19,7 +19,7 @@ spec:
             claimName: todo-image-claim
       containers:
         - name: todo
-          image: k3d-registry.localhost:5000/todo:4.1
+          image: k3d-registry.localhost:5000/todo:4.5
           imagePullPolicy: IfNotPresent
           env:
             - name: PORT

@@ -7,12 +7,15 @@
   Since ex. 2.2 the todo items live in the separate todo-backend service
   (TODO_BACKEND_URL): GET / fetches them from there and POST /todos is
   forwarded to it; the app itself only serves the page and the picture.
+- Ex. 4.5: done todos render struck through; each open todo has a "Done"
+  button that POSTs /todos/<id>/done (forwarded to the backend).
 - GET /healthz answers 200 "ok" for the readiness probe (ex. 4.1).
 Written from scratch for this course; Python standard library only.
 """
 import html
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -25,6 +28,8 @@ IMAGE_URL = "https://picsum.photos/1200"
 CACHE_SECONDS = 3600
 SHOW_IMAGE = os.environ.get("SHOW_IMAGE", "false").lower() == "true"
 TODO_BACKEND_URL = os.environ.get("TODO_BACKEND_URL", "http://todo-backend-svc:2345")
+
+DONE_PATH = re.compile(r"^/todos/(\d+)/done$")
 
 
 def ensure_image():
@@ -53,11 +58,11 @@ def ensure_image():
 
 
 def fetch_todos():
-    """Return (list of todo strings, error or None)."""
+    """Return (list of todo dicts {id, content, done}, error or None)."""
     try:
         with urllib.request.urlopen(f"{TODO_BACKEND_URL}/todos", timeout=5) as r:
             items = json.loads(r.read().decode())
-        return [t["content"] for t in items], None
+        return items, None
     except Exception as e:  # noqa: BLE001 - backend down: show the page anyway
         return [], str(e)
 
@@ -88,7 +93,19 @@ class Handler(BaseHTTPRequestHandler):
         if SHOW_IMAGE:
             ensure_image()
         todo_list, err = fetch_todos()
-        items = "".join(f"<li>{html.escape(t)}</li>" for t in todo_list)
+        rows = []
+        for t in todo_list:
+            text = html.escape(t["content"])
+            if t.get("done"):
+                rows.append(f"<li><s>{text}</s> (done)</li>")
+            else:
+                rows.append(
+                    f'<li>{text} '
+                    f'<form method="post" action="/todos/{t["id"]}/done" '
+                    f'style="display:inline">'
+                    f'<button type="submit">Done</button></form></li>'
+                )
+        items = "".join(rows)
         warning = (
             '<p><em>Todo backend unavailable, list could not be loaded.</em></p>'
             if err
@@ -111,33 +128,61 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_POST(self):
-        if self.path != "/todos":
-            self.send_response(404)
+        if self.path == "/todos":
+            length = int(self.headers.get("Content-Length", 0))
+            raw = self.rfile.read(length)
+            try:
+                req = urllib.request.Request(
+                    f"{TODO_BACKEND_URL}/todos",
+                    data=raw,
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=5):
+                    pass
+            except urllib.error.HTTPError as e:
+                self.send_response(e.code)
+                self.end_headers()
+                self.wfile.write(e.read())
+                return
+            except Exception:  # noqa: BLE001 - backend unreachable
+                self.send_response(503)
+                self.end_headers()
+                self.wfile.write(b"todo backend unavailable")
+                return
+            self.send_response(303)
+            self.send_header("Location", "/")
             self.end_headers()
             return
-        length = int(self.headers.get("Content-Length", 0))
-        raw = self.rfile.read(length)
-        try:
-            req = urllib.request.Request(
-                f"{TODO_BACKEND_URL}/todos",
-                data=raw,
-                headers={"Content-Type": "application/x-www-form-urlencoded"},
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=5):
-                pass
-        except urllib.error.HTTPError as e:
-            self.send_response(e.code)
+        m = DONE_PATH.match(self.path)
+        if m:
+            # POST /todos/<id>/done (ex. 4.5): forward to the backend.
+            length = int(self.headers.get("Content-Length", 0))
+            if length:
+                self.rfile.read(length)
+            try:
+                req = urllib.request.Request(
+                    f"{TODO_BACKEND_URL}/todos/{m.group(1)}/done",
+                    data=b"",
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=5):
+                    pass
+            except urllib.error.HTTPError as e:
+                self.send_response(e.code)
+                self.end_headers()
+                self.wfile.write(e.read())
+                return
+            except Exception:  # noqa: BLE001 - backend unreachable
+                self.send_response(503)
+                self.end_headers()
+                self.wfile.write(b"todo backend unavailable")
+                return
+            self.send_response(303)
+            self.send_header("Location", "/")
             self.end_headers()
-            self.wfile.write(e.read())
             return
-        except Exception:  # noqa: BLE001 - backend unreachable
-            self.send_response(503)
-            self.end_headers()
-            self.wfile.write(b"todo backend unavailable")
-            return
-        self.send_response(303)
-        self.send_header("Location", "/")
+        self.send_response(404)
         self.end_headers()
 
     def log_message(self, *args):

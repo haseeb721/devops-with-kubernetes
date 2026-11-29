@@ -1,4 +1,4 @@
-"""Todo backend service - MOOC.fi DevOps with Kubernetes, Chapter 5 (ex. 4.1).
+"""Todo backend service - MOOC.fi DevOps with Kubernetes, Chapter 5 (ex. 4.5).
 
 The todo application (the course project) is split in two: the todo app
 serves the HTML page and the hourly picture, this service owns the todo
@@ -7,12 +7,14 @@ todo-postgres-ss) instead of memory, so they survive pod restarts.
 Connection settings come from the todo-postgres-config ConfigMap (host,
 port, user, database) and the todo-postgres-secret Secret (password).
 
-  GET  /todos  -> JSON list of {"id": int, "content": str}
-  POST /todos  -> form field "todo" (or "content", or JSON {"todo": ...}),
-                 creates a todo, answers 201 + the created todo as JSON.
-  GET  /healthz -> 200 "ok" when a SELECT 1 against the database succeeds
-                 (readiness probe, ex. 4.1); reconnects once if the pooled
-                 connection went stale, otherwise 503.
+  GET  /todos            -> JSON list of {"id": int, "content": str, "done": bool}
+  POST /todos            -> form field "todo" (or "content", or JSON {"todo": ...}),
+                           creates a todo, answers 201 + the created todo as JSON.
+  POST /todos/<id>/done  -> marks the todo done, answers 200 + the todo as JSON
+                           (ex. 4.5; the "done" column already existed since 2.8).
+  GET  /healthz          -> 200 "ok" when a SELECT 1 against the database succeeds
+                           (readiness probe, ex. 4.1); reconnects once if the pooled
+                           connection went stale, otherwise 503.
 Written from scratch for this course; psycopg2 is the only extra dependency.
 """
 import json
@@ -69,18 +71,35 @@ with conn.cursor() as cur:
 
 def list_todos():
     with conn.cursor() as cur:
-        cur.execute("SELECT id, content FROM todos ORDER BY id")
-        return [{"id": row[0], "content": row[1]} for row in cur.fetchall()]
+        cur.execute("SELECT id, content, done FROM todos ORDER BY id")
+        return [
+            {"id": row[0], "content": row[1], "done": row[2]}
+            for row in cur.fetchall()
+        ]
 
 
 def add_todo(content):
     with conn.cursor() as cur:
         cur.execute(
-            "INSERT INTO todos (content) VALUES (%s) RETURNING id, content",
+            "INSERT INTO todos (content) VALUES (%s) RETURNING id, content, done",
             (content,),
         )
         row = cur.fetchone()
-        return {"id": row[0], "content": row[1]}
+        return {"id": row[0], "content": row[1], "done": row[2]}
+
+
+def mark_done(todo_id):
+    """Set done=true for one todo; return the todo dict or None."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE todos SET done = TRUE WHERE id = %s "
+            "RETURNING id, content, done",
+            (todo_id,),
+        )
+        row = cur.fetchone()
+        if row is None:
+            return None
+        return {"id": row[0], "content": row[1], "done": row[2]}
 
 
 def db_ok():
@@ -124,6 +143,33 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
 
     def do_POST(self):
+        parts = self.path.strip("/").split("/")
+        if len(parts) == 3 and parts[0] == "todos" and parts[2] == "done":
+            # POST /todos/<id>/done (ex. 4.5)
+            try:
+                todo_id = int(parts[1])
+            except ValueError:
+                self.send_response(400)
+                self.end_headers()
+                self.wfile.write(b"bad todo id")
+                return
+            length = int(self.headers.get("Content-Length", 0))
+            if length:
+                self.rfile.read(length)
+            with lock:
+                todo = mark_done(todo_id)
+            if todo is None:
+                self.send_response(404)
+                self.end_headers()
+                self.wfile.write(b"todo not found")
+                return
+            body = json.dumps(todo).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.path != "/todos":
             self.send_response(404)
             self.end_headers()
