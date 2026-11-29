@@ -1,0 +1,8 @@
+# Exercise 5.1: example DummySite — fetch https://example.com and serve it.
+apiVersion: stable.dwk/v1
+kind: DummySite
+metadata:
+  name: example-site
+  namespace: exercises
+spec:
+  website_url: https://example.com

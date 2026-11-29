@@ -1,0 +1,38 @@
+# Exercise 5.1: RBAC for the DummySite controller (namespace exercises).
+# The controller watches DummySites and creates/updates ConfigMaps,
+# Deployments and Services for them, and updates their status.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dummysite-controller
+  namespace: exercises
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: dummysite-controller
+  namespace: exercises
+rules:
+  - apiGroups: ["stable.dwk"]
+    resources: ["dummysites", "dummysites/status"]
+    verbs: ["get", "list", "watch", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["configmaps", "services"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: dummysite-controller
+  namespace: exercises
+subjects:
+  - kind: ServiceAccount
+    name: dummysite-controller
+    namespace: exercises
+roleRef:
+  kind: Role
+  name: dummysite-controller
+  apiGroup: rbac.authorization.k8s.io

@@ -1,0 +1,24 @@
+# Exercise 5.1: the DummySite controller Deployment.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dummysite-controller
+  namespace: exercises
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dummysite-controller
+  template:
+    metadata:
+      labels:
+        app: dummysite-controller
+    spec:
+      serviceAccountName: dummysite-controller
+      containers:
+        - name: controller
+          image: k3d-registry.localhost:5000/dummysite-controller:5.1
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: DUMMYSITE_NAMESPACE
+              value: exercises
