@@ -38,6 +38,16 @@ spec:
                   key: TODO_BACKEND_URL
           ports:
             - containerPort: 3000
+          # Exercise 4.10: resource requests/limits - the Git-driven
+          # change that proves the full GitOps setup: committed here,
+          # pushed to GitHub, and synced into the cluster by ArgoCD.
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
           volumeMounts:
             - name: todo-image
               mountPath: /usr/src/app/files

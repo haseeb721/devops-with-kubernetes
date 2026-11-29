@@ -37,3 +37,38 @@ registry `k3d-registry.localhost:5000`).
 - [2.8](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/2.8) Project step 11 - Postgres StatefulSet for the Todo Backend; todos persist in the database
 - [2.9](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/2.9) Project step 12 - hourly CronJob adds a "Read <random Wikipedia article>" todo
 - [2.10](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/2.10) Project step 13 - monitoring with Prometheus, Loki and Grafana (Helm, namespace `monitoring`)
+
+## Chapter 5 exercises
+
+- [4.1](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/4.1) Readiness probes on all four apps (GET /healthz)
+- [4.2](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/4.2) Health probes - startup + liveness probes on all four apps
+- [4.3](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/4.3) Prometheus - a second kube-prometheus-stack in namespace `prometheus`; the exercise query returns 2
+- [4.4](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/4.4) Canary release of ping-pong with Argo Rollouts (20% -> analysis -> 50% -> 100%)
+- [4.5](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/4.5) TODOs Mark as Done - POST /todos/<id>/done, done todos render struck through
+- [4.6](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/4.6) Broadcaster service with NATS - todo-backend publishes todo_created / todo_done events, the broadcaster subscribes and logs them
+- [4.7](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/4.7) ArgoCD for the Log Output application (Applications log-output and pingpong)
+- [4.8](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/4.8) ArgoCD for the TODO application (Applications todo and todo-backend)
+- [4.9](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/4.9) Environments for the TODO project - Kustomize dev/staging overlays, one ArgoCD Application per environment
+- [4.10](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/4.10) TODO Project Full GitOps Setup - the whole project under ArgoCD; a Git-driven change (resource requests/limits on the todo Deployment) is synced into the cluster by ArgoCD
+
+## GitOps (ArgoCD)
+
+ArgoCD v3.6.3 runs in namespace `argocd`. Six Applications, all with
+automated sync + self-heal (prune off), all syncing branch `main` of
+this repo:
+
+| Application | Path | Manages |
+| --- | --- | --- |
+| log-output | log_output/manifests | log-output Deployment + Service (namespace `exercises`) |
+| pingpong | pingpong/manifests | ping-pong Rollout + Service (namespace `exercises`) |
+| todo | todo/manifests | todo Deployment, Service, Ingress, ConfigMap (namespace `project`) |
+| todo-backend | todo-backend/manifests | todo-backend Deployment, Postgres StatefulSet, hourly CronJob, ConfigMap, Secret, Services (namespace `project`) |
+| todo-dev | todo-project/overlays/dev | the whole TODO project in namespace `project-dev` (host dev.project.localhost) |
+| todo-staging | todo-project/overlays/staging | the whole TODO project in namespace `project-staging` (host staging.project.localhost) |
+
+Note: the image-cache PersistentVolume/PersistentVolumeClaim are
+node-local and Bound to the main `project` namespace, so they are not
+part of the Kustomize bases (see todo/manifests/kustomization.yaml);
+the dev/staging overlays run with SHOW_IMAGE=false and no image
+volume instead. The NodePort service removed in ex. 1.8 is never
+recreated: it is excluded from the todo kustomization.
