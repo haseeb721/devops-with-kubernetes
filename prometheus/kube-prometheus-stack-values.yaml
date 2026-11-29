@@ -1,0 +1,14 @@
+# kube-prometheus-stack for exercise 4.3 (namespace `prometheus`).
+# Same chart as the ex. 2.10 monitoring stack, but a second, separate
+# installation in its own namespace, exactly as the exercise asks.
+# Only the retention is shortened (2d) to keep disk use small on this
+# course cluster; everything else is the chart default.
+prometheus:
+  prometheusSpec:
+    retention: 2d
+
+# The ex. 2.10 monitoring stack already runs node-exporter on every node
+# (host port 9100); a second DaemonSet cannot bind the same port, so the
+# duplicate is disabled here - node metrics still come from the first stack.
+nodeExporter:
+  enabled: false
