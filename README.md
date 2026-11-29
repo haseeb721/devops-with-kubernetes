@@ -124,3 +124,11 @@ Rancher and OpenShift both manage Kubernetes, but they differ in philosophy. Ran
 | Vendor lock-in | Low — clusters stay plain Kubernetes; remove Rancher and they keep running | High — workloads use OpenShift APIs (Routes, BuildConfigs, DeploymentConfigs); migration means rewriting those |
 | Best for | Teams that already run Kubernetes anywhere and want one pane of glass | Large enterprises that want a single supported, batteries-included platform and accept Red Hat's way |
 | Verdict | Favoured here: flexibility, low cost, no lock-in, and it works on the k3d cluster this course uses | Strong platform, but the lock-in and resource cost outweigh it for this use |
+
+### 5.8 Landscape — CNCF Cloud Native Landscape (annotated)
+
+Annotated image: `landscape/landscape-annotated.png` (red = used directly, blue = used indirectly, i.e. a dependency of something used). Full list with details: `landscape/LANDSCAPE.md`.
+
+Used directly in this course: Kubernetes, Helm, Prometheus, Grafana, Istio, Knative, NATS, Loki, Traefik, PostgreSQL, k3s. Argo CD and Argo Rollouts share the single "Argo" cell on the image. Used directly outside the course: Terraform, Ansible, GitLab, AWS, Alibaba Cloud, Oracle Cloud, VMware. Used indirectly (dependencies): containerd, etcd, CoreDNS, Flannel, runc. Docker and k3d are used but have no product cell on the landscape image, so they are listed but not circled.
+
+Note: the live landscape.cncf.io site no longer serves a static PNG (it returns the web app), so the base image is the CNCF landscape PNG archived 27 Nov 2023 (Wayback Machine).
