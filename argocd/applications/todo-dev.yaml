@@ -1,0 +1,24 @@
+# Exercise 4.9: ArgoCD Application for the TODO project, dev environment.
+# Syncs todo-project/overlays/dev (Kustomize) - the whole project in
+# namespace project-dev, host dev.project.localhost, its own Postgres.
+# Automated sync + self-heal, prune off.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: todo-dev
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/haseeb721/devops-with-kubernetes
+    targetRevision: main
+    path: todo-project/overlays/dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: project-dev
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

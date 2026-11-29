@@ -1,0 +1,31 @@
+# Staging environment overlay for the TODO project (ex. 4.9).
+# Same shape as the dev overlay, in namespace project-staging with
+# host staging.project.localhost and its own Postgres.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: project-staging
+resources:
+  - ../../base
+patches:
+  - target:
+      kind: Deployment
+      name: todo
+    patch: |-
+      - op: remove
+        path: /spec/template/spec/volumes
+      - op: remove
+        path: /spec/template/spec/containers/0/volumeMounts
+  - target:
+      kind: ConfigMap
+      name: todo-config
+    patch: |-
+      - op: replace
+        path: /data/SHOW_IMAGE
+        value: "false"
+  - target:
+      kind: Ingress
+      name: todo-ingress
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: staging.project.localhost

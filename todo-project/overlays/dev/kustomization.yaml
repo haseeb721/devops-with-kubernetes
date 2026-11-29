@@ -1,0 +1,34 @@
+# Dev environment overlay for the TODO project (ex. 4.9).
+# Everything lands in namespace project-dev, with its own Postgres
+# StatefulSet (volumeClaimTemplates, local-path) and its own Ingress
+# host dev.project.localhost. The hourly image is off here
+# (SHOW_IMAGE=false) and the image-cache volume is removed, because the
+# PersistentVolume is bound to the main project namespace.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: project-dev
+resources:
+  - ../../base
+patches:
+  - target:
+      kind: Deployment
+      name: todo
+    patch: |-
+      - op: remove
+        path: /spec/template/spec/volumes
+      - op: remove
+        path: /spec/template/spec/containers/0/volumeMounts
+  - target:
+      kind: ConfigMap
+      name: todo-config
+    patch: |-
+      - op: replace
+        path: /data/SHOW_IMAGE
+        value: "false"
+  - target:
+      kind: Ingress
+      name: todo-ingress
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: dev.project.localhost

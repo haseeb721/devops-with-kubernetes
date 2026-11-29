@@ -1,12 +1,17 @@
-# Kustomize base for the todo app (ex. 4.8). Lists exactly the manifests
-# that are applied in the cluster; service-nodeport.yaml is deliberately
-# NOT listed (the NodePort service was removed in ex. 1.8 when the app
-# moved to Ingress, and ArgoCD must not recreate it).
+# Kustomize base for the todo app (ex. 4.8, revised in ex. 4.9). Lists
+# exactly the manifests that are applied in the cluster;
+# service-nodeport.yaml is deliberately NOT listed (the NodePort service
+# was removed in ex. 1.8 when the app moved to Ingress, and ArgoCD must
+# not recreate it). persistentvolume.yaml is also NOT listed any more:
+# the image-cache PV is node-local and already Bound to the main project
+# namespace, so the dev/staging overlays (ex. 4.9) cannot reuse it; the
+# PV/PVC stay in the cluster (ArgoCD prune is off, so nothing is
+# deleted) and are simply no longer ArgoCD-managed. The overlays run
+# with SHOW_IMAGE=false and no image volume instead.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - configmap.yaml
   - deployment.yaml
   - ingress.yaml
-  - persistentvolume.yaml
   - service.yaml

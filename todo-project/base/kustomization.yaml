@@ -1,0 +1,12 @@
+# Kustomize base for the whole TODO project (ex. 4.9), used by the
+# environment overlays. It references the todo and todo-backend manifest
+# DIRECTORIES (nested kustomizations): kustomize refuses file resources
+# that live outside the kustomization's own directory, but directory
+# references may go up. The todo directory's kustomization excludes
+# persistentvolume.yaml (see its comment) and service-nodeport.yaml,
+# so the overlays get the app without the image-cache volume.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../todo/manifests
+  - ../../todo-backend/manifests
