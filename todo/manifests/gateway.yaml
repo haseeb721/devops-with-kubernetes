@@ -1,0 +1,18 @@
+# Exercise 3.5: Gateway API for the TODO project (namespace project).
+# A separate Istio Gateway for the project namespace (the exercises
+# Gateway only accepts same-namespace routes). Reached by port-forward;
+# a LoadBalancer Service gets no external IP on this k3d cluster.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: project-gateway
+  namespace: project
+spec:
+  gatewayClassName: istio
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: Same

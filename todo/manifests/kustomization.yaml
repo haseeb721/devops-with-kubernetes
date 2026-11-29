@@ -1,4 +1,4 @@
-# Kustomize base for the todo app (ex. 4.8, revised in ex. 4.9). Lists
+# Kustomize base for the todo app (ex. 4.8, revised in ex. 4.9 and 3.5). Lists
 # exactly the manifests that are applied in the cluster;
 # service-nodeport.yaml is deliberately NOT listed (the NodePort service
 # was removed in ex. 1.8 when the app moved to Ingress, and ArgoCD must
@@ -13,5 +13,6 @@ kind: Kustomization
 resources:
   - configmap.yaml
   - deployment.yaml
-  - ingress.yaml
+  - gateway.yaml
+  - httproute.yaml
   - service.yaml

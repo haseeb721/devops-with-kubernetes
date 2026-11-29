@@ -1,0 +1,22 @@
+# Exercise 3.5: HTTPRoute for host project.localhost, replacing the
+# todo-ingress. Routes / to the todo frontend Service (todo-svc:3000);
+# the frontend proxies API calls to the todo-backend itself, so the
+# backend needs no route of its own.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: todo-routes
+  namespace: project
+spec:
+  parentRefs:
+    - name: project-gateway
+  hostnames:
+    - project.localhost
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: todo-svc
+          port: 3000
