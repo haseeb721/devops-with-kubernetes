@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: todo-backend
-          image: k3d-registry.localhost:5000/todo-backend:4.5
+          image: k3d-registry.localhost:5000/todo-backend:4.6
           imagePullPolicy: IfNotPresent
           env:
             - name: PORT
@@ -23,6 +23,11 @@ spec:
                 configMapKeyRef:
                   name: todo-config
                   key: BACKEND_PORT
+            # Exercise 4.6: NATS broker for todo events.
+            - name: NATS_HOST
+              value: "my-nats"
+            - name: NATS_PORT
+              value: "4222"
             - name: PGHOST
               valueFrom:
                 configMapKeyRef:

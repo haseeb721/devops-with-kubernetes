@@ -1,4 +1,4 @@
-"""Todo backend service - MOOC.fi DevOps with Kubernetes, Chapter 5 (ex. 4.5).
+"""Todo backend service - MOOC.fi DevOps with Kubernetes, Chapter 5 (ex. 4.6).
 
 The todo application (the course project) is split in two: the todo app
 serves the HTML page and the hourly picture, this service owns the todo
@@ -15,10 +15,16 @@ port, user, database) and the todo-postgres-secret Secret (password).
   GET  /healthz          -> 200 "ok" when a SELECT 1 against the database succeeds
                            (readiness probe, ex. 4.1); reconnects once if the pooled
                            connection went stale, otherwise 503.
+  Ex. 4.6: every create / mark-done also publishes one JSON event to the
+  NATS subject "todos" (fire-and-forget, in a thread, so a down broker
+  never blocks a todo). The broadcaster service subscribes and logs them.
+  Pure stdlib: the NATS publish is a raw TCP socket (INFO -> CONNECT ->
+  PUB -> PING). NATS_HOST/NATS_PORT env, defaults my-nats:4222.
 Written from scratch for this course; psycopg2 is the only extra dependency.
 """
 import json
 import os
+import socket
 import threading
 import time
 import urllib.parse
@@ -28,6 +34,8 @@ import psycopg2
 
 PORT = int(os.environ.get("PORT", "2345"))
 MAX_TODO_LENGTH = 140
+NATS_HOST = os.environ.get("NATS_HOST", "my-nats")
+NATS_PORT = int(os.environ.get("NATS_PORT", "4222"))
 
 DB = {
     "host": os.environ.get("PGHOST", "todo-postgres-svc"),
@@ -102,6 +110,52 @@ def mark_done(todo_id):
         return {"id": row[0], "content": row[1], "done": row[2]}
 
 
+def publish_nats(event, todo):
+    """Publish one event to NATS subject "todos" (fire-and-forget).
+
+    Opens a fresh TCP connection, reads the server INFO, sends CONNECT,
+    then PUB. Any failure is logged and swallowed: NATS must never break
+    a todo request.
+    """
+    payload = json.dumps({"event": event, **todo}).encode()
+    try:
+        with socket.create_connection((NATS_HOST, NATS_PORT), timeout=3) as s:
+            f = s.makefile("rb")
+            info = f.readline()
+            if not info.startswith(b"INFO"):
+                print(f"NATS publish: unexpected greeting {info!r}", flush=True)
+                return
+            connect_json = json.dumps(
+                {
+                    "verbose": False,
+                    "pedantic": False,
+                    "tls_required": False,
+                    "name": "todo-backend",
+                    "lang": "python",
+                    "version": "1.0",
+                    "protocol": 1,
+                }
+            ).encode()
+            s.sendall(b"CONNECT " + connect_json + b"\r\n")
+            s.sendall(
+                b"PUB todos " + str(len(payload)).encode() + b"\r\n" + payload + b"\r\n"
+            )
+            s.sendall(b"PING\r\n")
+            # Read until PONG (flush): the server may send an async INFO
+            # first (e.g. after a subscription); skip it, do not close
+            # before the PONG or the PUB may be lost.
+            for _ in range(10):
+                line = f.readline()
+                if not line or line.strip() == b"PONG":
+                    break
+    except Exception as e:  # noqa: BLE001 - NATS down must not break todos
+        print(f"NATS publish failed: {e}", flush=True)
+
+
+def publish_async(event, todo):
+    threading.Thread(target=publish_nats, args=(event, todo), daemon=True).start()
+
+
 def db_ok():
     """True when the database answers SELECT 1; reconnect once if stale."""
     global conn
@@ -163,6 +217,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(b"todo not found")
                 return
+            publish_async("todo_done", todo)
             body = json.dumps(todo).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -203,6 +258,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         with lock:
             todo = add_todo(content)
+        publish_async("todo_created", todo)
         body = json.dumps(todo).encode()
         self.send_response(201)
         self.send_header("Content-Type", "application/json")

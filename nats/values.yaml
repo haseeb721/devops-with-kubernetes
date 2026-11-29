@@ -1,0 +1,26 @@
+# Exercise 4.6: NATS for the todo project (namespace project).
+# Single server (no clustering), low resources for this course cluster.
+# The Prometheus exporter sidecar (port 7777) + PodMonitor are labelled
+# so the ex. 2.10 monitoring stack (podMonitorSelector release=monitoring)
+# scrapes it; the ex. 4.3 stack in namespace prometheus is separate.
+# NOTE: in the nats chart (2.15.3) podMonitor lives UNDER promExporter -
+# a top-level podMonitor key is silently ignored by Helm, so the first
+# install created no PodMonitor. Fixed here.
+config:
+  monitor:
+    enabled: true
+promExporter:
+  enabled: true
+  podMonitor:
+    enabled: true
+    merge:
+      metadata:
+        labels:
+          release: monitoring
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 256Mi

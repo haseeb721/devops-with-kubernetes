@@ -1,0 +1,36 @@
+# Exercise 4.6: broadcaster service (subscribes to NATS subject "todos"
+# and logs every todo event published by todo-backend). No HTTP server,
+# so no probes: it is a worker, like the log-output writer container.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: broadcaster
+  namespace: project
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: broadcaster
+  template:
+    metadata:
+      labels:
+        app: broadcaster
+    spec:
+      containers:
+        - name: broadcaster
+          image: k3d-registry.localhost:5000/broadcaster:4.6
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: NATS_HOST
+              value: "my-nats"
+            - name: NATS_PORT
+              value: "4222"
+            - name: NATS_SUBJECT
+              value: "todos"
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
