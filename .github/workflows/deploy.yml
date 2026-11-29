@@ -1,0 +1,84 @@
+# Exercise 3.6: TODO to GKE with GitHub Actions.
+#
+# BLOCKED (not executable here): this workflow needs a GCP project with
+# billing, a GKE cluster, an Artifact Registry repository and a service
+# account with Workload Identity Federation. None of those exist (no
+# money is spent on this course), so the workflow has never run. It is
+# a complete, ready-to-use template: set the four secrets below in the
+# repo (Settings > Secrets and variables > Actions) and push to main.
+#
+# Secrets required:
+#   GCP_PROJECT                  e.g. my-project-123456
+#   GCP_REGION                   e.g. europe-west1
+#   GKE_CLUSTER                  e.g. todo-cluster
+#   GCP_WORKLOAD_IDENTITY_PROVIDER  e.g. projects/123/locations/global/workloadIdentityPools/gh-pool/providers/gh-provider
+#   GCP_SERVICE_ACCOUNT          e.g. gke-deployer@my-project-123456.iam.gserviceaccount.com
+name: Deploy TODO to GKE
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'todo/**'
+      - 'todo-backend/**'
+      - 'todo-project/**'
+      - '.github/workflows/deploy.yml'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      REGISTRY: ${{ secrets.GCP_REGION }}-docker.pkg.dev
+      REPO: ${{ secrets.GCP_PROJECT }}/todo-repo
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ env.REGISTRY }}
+
+      - name: Build and push todo image
+        run: |
+          docker build -t ${{ env.REGISTRY }}/${{ env.REPO }}/todo:${{ github.sha }} todo/
+          docker push ${{ env.REGISTRY }}/${{ env.REPO }}/todo:${{ github.sha }}
+
+      - name: Build and push todo-backend image
+        run: |
+          docker build -t ${{ env.REGISTRY }}/${{ env.REPO }}/todo-backend:${{ github.sha }} todo-backend/
+          docker push ${{ env.REGISTRY }}/${{ env.REPO }}/todo-backend:${{ github.sha }}
+
+      - name: Get GKE credentials
+        run: >-
+          gcloud container clusters get-credentials
+          ${{ secrets.GKE_CLUSTER }}
+          --region ${{ secrets.GCP_REGION }}
+          --project ${{ secrets.GCP_PROJECT }}
+
+      - name: Set up Kustomize
+        uses: imranismail/setup-kustomize@v2
+
+      - name: Deploy with Kustomize
+        run: |
+          cd todo-project/base
+          kustomize edit set image \
+            k3d-registry.localhost:5000/todo=${{ env.REGISTRY }}/${{ env.REPO }}/todo:${{ github.sha }} \
+            k3d-registry.localhost:5000/todo-backend=${{ env.REGISTRY }}/${{ env.REPO }}/todo-backend:${{ github.sha }}
+          kustomize build . | kubectl apply -f -
+
+      - name: Wait for rollout
+        run: |
+          kubectl -n project rollout status deployment/todo --timeout=300s
+          kubectl -n project rollout status deployment/todo-backend --timeout=300s
