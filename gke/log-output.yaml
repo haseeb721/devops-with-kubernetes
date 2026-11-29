@@ -1,0 +1,92 @@
+# Exercise 3.2: Log Output, GKE-ready (with Pingpong, ex. 3.1).
+# The log-output Deployment is GKE-ready as-is: its writer and reader
+# containers share an emptyDir volume inside one pod, so there is NO
+# hostPath PersistentVolume to replace. (The only hostPath PV in this
+# repo belongs to the todo app's image cache, not to log-output.)
+# If the timestamp ever needed to survive a pod restart, the GKE way
+# would be a dynamic PVC (no storageClassName, so GKE provisions it
+# from the default standard-rwo class) mounted by both containers.
+# Namespace gke-test (scratch namespace for the local verification).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: log-output-config
+  namespace: gke-test
+data:
+  MESSAGE: "Hello from Chapter 3 - ConfigMaps work!"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: log-output
+  namespace: gke-test
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: log-output
+  template:
+    metadata:
+      labels:
+        app: log-output
+    spec:
+      volumes:
+        - name: shared-files
+          emptyDir: {}
+      containers:
+        - name: log-output-writer
+          image: k3d-registry.localhost:5000/log-output:5.3
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: MODE
+              value: "writer"
+            - name: LOG_FILE
+              value: "/usr/src/app/files/timestamp.txt"
+          volumeMounts:
+            - name: shared-files
+              mountPath: /usr/src/app/files
+        - name: log-output-reader
+          image: k3d-registry.localhost:5000/log-output:5.3
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: MODE
+              value: "reader"
+            - name: LOG_FILE
+              value: "/usr/src/app/files/timestamp.txt"
+            - name: PINGPONG_URL
+              value: "http://pingpong-svc:3001/pongs"
+            # No GREETER_URL here: the greeter (ex. 5.3, service mesh) is
+            # not part of the GKE manifests, and the reader omits the
+            # Greetings line when it cannot reach it.
+            - name: MESSAGE
+              valueFrom:
+                configMapKeyRef:
+                  name: log-output-config
+                  key: MESSAGE
+            - name: PORT
+              value: "3000"
+          ports:
+            - containerPort: 3000
+          volumeMounts:
+            - name: shared-files
+              mountPath: /usr/src/app/files
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 3000
+            initialDelaySeconds: 2
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: log-output-svc
+  namespace: gke-test
+spec:
+  type: ClusterIP
+  selector:
+    app: log-output
+  ports:
+    - port: 3000
+      protocol: TCP
+      targetPort: 3000

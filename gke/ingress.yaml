@@ -1,0 +1,32 @@
+# Exercise 3.2: single Ingress for both apps (Pingpong + Log Output),
+# same shape as the live exercises shared-ingress: /pingpong ->
+# pingpong-svc:3001, / -> log-output-svc:3000.
+# NOTE: this Ingress is validated with `kubectl apply --dry-run=server`
+# only and is NOT applied to the local cluster, because the live
+# exercises namespace already has a shared-ingress with the same
+# host-less paths (/ and /pingpong); applying a second one would make
+# Traefik's routing ambiguous. On a fresh GKE cluster (the real target)
+# it is applied normally.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shared-ingress
+  namespace: gke-test
+spec:
+  rules:
+    - http:
+        paths:
+          - path: /pingpong
+            pathType: Prefix
+            backend:
+              service:
+                name: pingpong-svc
+                port:
+                  number: 3001
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: log-output-svc
+                port:
+                  number: 3000
