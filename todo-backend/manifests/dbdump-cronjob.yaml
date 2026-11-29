@@ -1,0 +1,73 @@
+# Exercise 3.10: back up the TODO database.
+# The GCS upload (gsutil cp to a Google Cloud Storage bucket) is BLOCKED
+# - there is no GCP account / billing. Local equivalent: a CronJob runs
+# pg_dump and stores the dump in a PersistentVolumeClaim.
+# The DB password comes from the Secret (todo-postgres-secret), NOT from
+# the ConfigMap. Schedule: daily at 02:00.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: todo-dbdump-pvc
+  namespace: project
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: todo-backend-dbdump-cronjob
+  namespace: project
+spec:
+  schedule: "0 2 * * *"
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          volumes:
+            - name: backup
+              persistentVolumeClaim:
+                claimName: todo-dbdump-pvc
+          containers:
+            - name: pg-dump
+              image: postgres:18-alpine
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: PGHOST
+                  value: "todo-postgres-svc"
+                - name: PGPORT
+                  value: "5432"
+                - name: PGUSER
+                  value: "postgres"
+                - name: PGDATABASE
+                  value: "todos"
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: todo-postgres-secret
+                      key: POSTGRES_PASSWORD
+              command:
+                - sh
+                - -c
+                - |
+                  set -e
+                  FILE="/backup/todos-$(date +%Y%m%d-%H%M%S).dump"
+                  pg_dump -F c -f "$FILE"
+                  echo "dump written to $FILE ($(du -h "$FILE" | cut -f1))"
+                  ls -lh /backup/
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 200m
+                  memory: 128Mi
