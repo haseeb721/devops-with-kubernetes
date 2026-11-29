@@ -1,0 +1,24 @@
+# Exercise 4.8: ArgoCD Application for the TODO app (frontend).
+# Syncs todo/manifests via Kustomize (the kustomization.yaml lists only
+# the applied manifests - service-nodeport.yaml is excluded, it was
+# removed in ex. 1.8). Automated sync + self-heal, prune off.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: todo
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/haseeb721/devops-with-kubernetes
+    targetRevision: main
+    path: todo/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: project
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
