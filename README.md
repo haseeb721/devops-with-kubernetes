@@ -72,3 +72,24 @@ part of the Kustomize bases (see todo/manifests/kustomization.yaml);
 the dev/staging overlays run with SHOW_IMAGE=false and no image
 volume instead. The NodePort service removed in ex. 1.8 is never
 recreated: it is excluded from the todo kustomization.
+
+## Chapter 6: Under the Hood
+
+### 5.5 Platform Comparison — Rancher vs OpenShift (125 words)
+
+Rancher and OpenShift both manage Kubernetes, but they differ in philosophy. Rancher is a lightweight, open-source multi-cluster manager: it runs on any Kubernetes (including the k3d cluster used here), supports any distribution, and adds no opinionated platform layer — you keep your own cluster, networking and CI. OpenShift is a full opinionated platform: it bundles its own Kubernetes distribution, router, registry, build system and operator framework, which is powerful but locks you into Red Hat's way of doing things and needs more resources. For flexibility and avoiding vendor lock-in, Rancher wins: it manages whatever clusters you already have, works across clouds and on-prem, and lets you swap components. OpenShift fits large enterprises that want one supported, batteries-included platform and are willing to pay for it.
+
+#### Detailed breakdown
+
+| Aspect | Rancher | OpenShift |
+| --- | --- | --- |
+| What it is | Multi-cluster management plane (UI + API) on top of any Kubernetes | A complete, opinionated Kubernetes platform (OKD is the free upstream) |
+| Licence / cost | Apache-2.0, free; paid support from SUSE | Commercial (Red Hat subscription); OKD is free but community-supported |
+| Clusters it manages | Any: k3s, k3d, EKS, GKE, AKS, on-prem, edge | Mainly its own OpenShift clusters (can import others, but the platform is the product) |
+| Installation | One Helm chart / Docker container; runs on an existing cluster | Full installer (IPI/UPI) that provisions its own cluster, control plane and nodes |
+| Resource needs | Light — a single Rancher server manages many clusters | Heavy — needs dedicated control-plane nodes and more RAM/CPU per cluster |
+| Networking / ingress | Uses whatever the cluster has (Traefik, NGINX, Istio) | Ships its own router (HAProxy-based) and OpenShift SDN/OVN |
+| Registry / builds | None bundled — use any registry and CI | Integrated image registry, BuildConfigs and Source-to-Image |
+| Vendor lock-in | Low — clusters stay plain Kubernetes; remove Rancher and they keep running | High — workloads use OpenShift APIs (Routes, BuildConfigs, DeploymentConfigs); migration means rewriting those |
+| Best for | Teams that already run Kubernetes anywhere and want one pane of glass | Large enterprises that want a single supported, batteries-included platform and accept Red Hat's way |
+| Verdict | Favoured here: flexibility, low cost, no lock-in, and it works on the k3d cluster this course uses | Strong platform, but the lock-in and resource cost outweigh it for this use |
