@@ -38,6 +38,37 @@ registry `k3d-registry.localhost:5000`).
 - [2.9](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/2.9) Project step 12 - hourly CronJob adds a "Read <random Wikipedia article>" todo
 - [2.10](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/2.10) Project step 13 - monitoring with Prometheus, Loki and Grafana (Helm, namespace `monitoring`)
 
+## Chapter 4 exercises
+
+- [3.1](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/3.1) Pingpong GKE - GKE-ready manifests (LoadBalancer Service, Postgres with GKE default storage)
+- [3.2](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/3.2) Pingpong + LogOutput in GKE - one Ingress for both apps
+- [3.3](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/3.3) Gateway API instead of Ingress - Gateway + HTTPRoute (Istio GatewayClass)
+- [3.4](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/3.4) Rewrite on /pingpong - URLRewrite filter /pingpong -> /
+- [3.5](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/3.5) TODO project to GKE - Gateway + HTTPRoute for the todo app (host project.localhost)
+- [3.6](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/3.6) TODO to GKE with GitHub Actions - deploy workflow (build -> Artifact Registry -> GKE)
+- [3.7](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/3.7) Each branch = separate deployment - branch preview workflow + dev/staging overlays
+- [3.8](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/3.8) Deleting a branch deletes the environment - branch cleanup workflow
+- [3.9](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/3.9) DBaaS vs DIY - pros/cons comparison, see below
+- [3.10](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/3.10) Backup DB to Google Cloud - pg_dump CronJob daily 02:00 (local equivalent; GCS upload blocked)
+- [3.11](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/3.11) Resource limits - requests/limits on both Postgres StatefulSets + ResourceQuota and LimitRange
+- [3.12](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/3.12) Logging - logging verified via Loki + Promtail (local equivalent; gcloud logging command is GKE-only)
+
+Note: GKE deployment itself is blocked for this chapter (no GCP account / billing). Manifests are GKE-ready and were verified on the local k3d cluster.
+
+### 3.9 DBaaS vs DIY (146 words)
+
+Cloud SQL (DBaaS) vs self-managed Postgres on PersistentVolumeClaims (DIY):
+
+Setup: Cloud SQL needs a few console or gcloud commands — Google provisions the instance, storage and high availability. DIY needs a StatefulSet, Secret, ConfigMap and PVC, plus image and version choice — more work up front, but no cloud account or billing.
+
+Cost: Cloud SQL bills per instance size, storage and backups, even while idle. DIY costs only the cluster's existing nodes and disk — cheaper for a small course project, but hides the operator's time.
+
+Maintenance: Cloud SQL patches, upgrades and handles failover. DIY leaves patching, upgrades, restarts and scaling to us.
+
+Backups: Cloud SQL gives automated backups and point-in-time recovery with one click. DIY needs our own pg_dump CronJob (exercise 3.10) and a restore procedure to test.
+
+Verdict: DIY is fine for learning and small loads; Cloud SQL wins for production, where managed backups outweigh its price.
+
 ## Chapter 5 exercises
 
 - [4.1](https://github.com/haseeb721/devops-with-kubernetes/releases/tag/4.1) Readiness probes on all four apps (GET /healthz)
