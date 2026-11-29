@@ -1,0 +1,17 @@
+# Exercise 5.6: helloworld-go Knative Service (initial revision).
+# TARGET=v1. A second revision (TARGET=v2) is created by updating the
+# Service, and traffic is then split 50/50 between the two revisions
+# (see run-5.6.sh). Namespace serverless.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: helloworld-go
+  namespace: serverless
+spec:
+  template:
+    spec:
+      containers:
+        - image: gcr.io/knative-samples/helloworld-go
+          env:
+            - name: TARGET
+              value: "Go Sample v1"
