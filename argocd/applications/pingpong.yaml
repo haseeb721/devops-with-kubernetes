@@ -1,0 +1,27 @@
+# Exercise 4.7: ArgoCD Application for the Ping-pong app.
+# Syncs pingpong/manifests (Rollout, AnalysisTemplate, Service,
+# Postgres StatefulSet + Secret) from the public GitHub repo, namespace
+# exercises. The log-output app's /status fetches the pong count from
+# ping-pong, so both apps are managed by ArgoCD. Automated sync with
+# self-heal; prune is OFF. Requires the Argo Rollouts controller
+# (installed in ex. 4.4) so ArgoCD can assess the Rollout's health.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: pingpong
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/haseeb721/devops-with-kubernetes
+    targetRevision: main
+    path: pingpong/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: exercises
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

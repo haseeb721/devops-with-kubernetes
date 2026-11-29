@@ -1,0 +1,26 @@
+# Exercise 4.7: ArgoCD Application for the Log Output app.
+# Syncs log_output/manifests (Deployment, Service, Ingress, ConfigMap)
+# from the public GitHub repo, namespace exercises. Automated sync with
+# self-heal (ArgoCD restores the desired state if someone changes the
+# live resources); prune is OFF so ArgoCD never deletes live resources
+# that disappear from git on its own.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: log-output
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/haseeb721/devops-with-kubernetes
+    targetRevision: main
+    path: log_output/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: exercises
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
