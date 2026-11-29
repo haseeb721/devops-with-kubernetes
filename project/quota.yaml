@@ -1,0 +1,38 @@
+# Exercise 3.11: ResourceQuota + LimitRange for the project namespace.
+# Quota: at most 20 pods, at most 2 CPU and 2Gi RAM of resource
+# requests in total. Current usage (2026-11-29, before the Postgres
+# requests below) is ~260m CPU / ~352Mi RAM / 11 pods, so the quota
+# leaves ample headroom and the NATS + broadcaster pods (ex. 4.6) fit.
+# The LimitRange gives containers without explicit resources a default
+# request/limit, so they count against the quota instead of slipping
+# past it with zero requests.
+# NOTE: not managed by ArgoCD (no Application owns the project
+# namespace itself); applied directly with kubectl.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: project-quota
+  namespace: project
+spec:
+  hard:
+    pods: "20"
+    requests.cpu: "2"
+    requests.memory: 2Gi
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: project-limits
+  namespace: project
+spec:
+  limits:
+    - default:
+        cpu: 500m
+        memory: 512Mi
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi
+      max:
+        cpu: "1"
+        memory: 1Gi
+      type: Container

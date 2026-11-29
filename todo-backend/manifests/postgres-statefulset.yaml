@@ -50,6 +50,14 @@ spec:
                   key: PGDATABASE
           ports:
             - containerPort: 5432
+          # Exercise 3.11: resource requests/limits for Postgres.
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
           volumeMounts:
             - name: postgres-data
               # postgres:18+ expects the volume mounted at /var/lib/postgresql
