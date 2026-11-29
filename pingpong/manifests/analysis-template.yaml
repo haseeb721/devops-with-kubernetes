@@ -1,0 +1,25 @@
+# Exercise 4.4: analysis template for the ping-pong canary.
+# A Job that curls GET /pongs on the pingpong service; the analysis passes
+# when the job completes (curl -f exits 0 only on HTTP 2xx). Runs at the
+# 20% canary step of the pingpong Rollout.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: pingpong-analysis
+  namespace: exercises
+spec:
+  metrics:
+    - name: pingpong-responds
+      provider:
+        job:
+          spec:
+            backoffLimit: 1
+            template:
+              spec:
+                containers:
+                  - name: check
+                    image: curlimages/curl:latest
+                    args:
+                      - "-fsS"
+                      - "http://pingpong-svc:3001/pongs"
+                restartPolicy: Never

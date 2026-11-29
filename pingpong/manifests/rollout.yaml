@@ -1,10 +1,18 @@
-apiVersion: apps/v1
-kind: Deployment
+# Exercise 4.4: canary release of the ping-pong app with Argo Rollouts.
+# Replaces pingpong/manifests/deployment.yaml (deleted in this exercise).
+# Strategy: 20% canary -> run the pingpong-analysis job (curls /pongs on
+# the service) -> 30s pause -> 50% -> 30s pause -> 100%.
+# Replicas 5 so the 20%/50% weights are visible as 1+4 and 3+2 pods.
+# The counter still lives in Postgres, so no pongs are lost across the
+# rollout. Image pingpong:4.4b is a rebuild of the 4.4 code (new tag)
+# used for the canary update; :4.4 was the Rollout initial version.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
 metadata:
   name: pingpong
   namespace: exercises
 spec:
-  replicas: 1
+  replicas: 5
   selector:
     matchLabels:
       app: pingpong
@@ -15,7 +23,7 @@ spec:
     spec:
       containers:
         - name: pingpong
-          image: k3d-registry.localhost:5000/pingpong:4.1
+          image: k3d-registry.localhost:5000/pingpong:4.4b
           imagePullPolicy: IfNotPresent
           env:
             - name: PORT
@@ -47,17 +55,12 @@ spec:
                   key: POSTGRES_PASSWORD
           ports:
             - containerPort: 3001
-          # Exercise 4.1: readiness probe; /healthz checks the database,
-          # so the pod only receives traffic once Postgres is reachable.
           readinessProbe:
             httpGet:
               path: /healthz
               port: 3001
             initialDelaySeconds: 5
             periodSeconds: 5
-          # Exercise 4.2: startup probe delays liveness/readiness
-          # until the container has started; liveness restarts it if
-          # /healthz ever stops answering.
           startupProbe:
             httpGet:
               path: /healthz
@@ -70,3 +73,15 @@ spec:
               port: 3001
             initialDelaySeconds: 10
             periodSeconds: 10
+  strategy:
+    canary:
+      steps:
+        - setWeight: 20
+        - analysis:
+            templates:
+              - templateName: pingpong-analysis
+        - pause:
+            duration: 30s
+        - setWeight: 50
+        - pause:
+            duration: 30s

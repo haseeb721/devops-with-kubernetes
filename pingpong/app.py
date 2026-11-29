@@ -1,4 +1,4 @@
-"""Ping-pong application - MOOC.fi DevOps with Kubernetes, Chapter 5 (ex. 4.1).
+"""Ping-pong application - MOOC.fi DevOps with Kubernetes, Chapter 5 (ex. 4.4).
 
 GET /pingpong answers "pong N" and increases the counter, GET /pongs
 answers the current counter value without incrementing it (for the
@@ -120,5 +120,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"Ping-pong server started in port {PORT}", flush=True)
+    print(f"Ping-pong server started in port {PORT} (4.4 canary)", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
