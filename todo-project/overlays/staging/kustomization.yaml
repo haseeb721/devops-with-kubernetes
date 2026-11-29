@@ -23,9 +23,9 @@ patches:
         path: /data/SHOW_IMAGE
         value: "false"
   - target:
-      kind: Ingress
-      name: todo-ingress
+      kind: HTTPRoute
+      name: todo-routes
     patch: |-
       - op: replace
-        path: /spec/rules/0/host
+        path: /spec/hostnames/0
         value: staging.project.localhost

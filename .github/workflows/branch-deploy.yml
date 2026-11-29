@@ -1,0 +1,101 @@
+# Exercise 3.7: each branch gets its own deployment.
+#
+# On every push to a feature branch (or a pull request), the TODO project
+# is deployed into a dedicated namespace named after the branch, so the
+# branch can be tested in isolation without touching prod (namespace
+# `project`). The matching delete workflow (branch-cleanup.yml, ex. 3.8)
+# removes the namespace when the branch is deleted.
+#
+# BLOCKED (not executable here): like deploy.yml (ex. 3.6), this needs a
+# GCP project with billing, a GKE cluster, an Artifact Registry
+# repository and a service account. Same four secrets as deploy.yml.
+name: Deploy branch preview to GKE
+
+on:
+  push:
+    branches-ignore:
+      - main
+    paths:
+      - 'todo/**'
+      - 'todo-backend/**'
+      - 'todo-project/**'
+  pull_request:
+    paths:
+      - 'todo/**'
+      - 'todo-backend/**'
+      - 'todo-project/**'
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      REGISTRY: ${{ secrets.GCP_REGION }}-docker.pkg.dev
+      REPO: ${{ secrets.GCP_PROJECT }}/todo-repo
+      # Branch name sanitised for use as a namespace suffix:
+      # lowercase, non-alphanumeric -> '-', max 40 chars.
+      BRANCH_SLUG: ${{ github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Compute preview namespace
+        id: ns
+        run: |
+          SLUG=$(echo "${{ env.BRANCH_SLUG }}" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9-' '-' | cut -c1-40 | sed 's/-$//')
+          echo "namespace=todo-${SLUG}" >> "$GITHUB_OUTPUT"
+          echo "Preview namespace: todo-${SLUG}"
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ env.REGISTRY }}
+
+      - name: Build and push todo image (branch tag)
+        run: |
+          docker build -t ${{ env.REGISTRY }}/${{ env.REPO }}/todo:${{ github.sha }} todo/
+          docker push ${{ env.REGISTRY }}/${{ env.REPO }}/todo:${{ github.sha }}
+
+      - name: Build and push todo-backend image (branch tag)
+        run: |
+          docker build -t ${{ env.REGISTRY }}/${{ env.REPO }}/todo-backend:${{ github.sha }} todo-backend/
+          docker push ${{ env.REGISTRY }}/${{ env.REPO }}/todo-backend:${{ github.sha }}
+
+      - name: Get GKE credentials
+        run: >-
+          gcloud container clusters get-credentials
+          ${{ secrets.GKE_CLUSTER }}
+          --region ${{ secrets.GCP_REGION }}
+          --project ${{ secrets.GCP_PROJECT }}
+
+      - name: Set up Kustomize
+        uses: imranismail/setup-kustomize@v2
+
+      - name: Deploy the branch overlay
+        run: |
+          # A per-branch overlay is generated from the dev overlay:
+          # same shape (own namespace, own Postgres, SHOW_IMAGE=false),
+          # but namespaced after the branch.
+          OVERLAY="todo-project/overlays/${{ steps.ns.outputs.namespace }}"
+          cp -r todo-project/overlays/dev "$OVERLAY"
+          sed -i "s/namespace: project-dev/namespace: ${{ steps.ns.outputs.namespace }}/" "$OVERLAY/kustomization.yaml"
+          sed -i "s/value: dev.project.localhost/value: ${{ steps.ns.outputs.namespace }}.project.localhost/" "$OVERLAY/kustomization.yaml"
+          cd "$OVERLAY"
+          kustomize edit set image \
+            k3d-registry.localhost:5000/todo=${{ env.REGISTRY }}/${{ env.REPO }}/todo:${{ github.sha }} \
+            k3d-registry.localhost:5000/todo-backend=${{ env.REGISTRY }}/${{ env.REPO }}/todo-backend:${{ github.sha }}
+          kustomize build . | kubectl apply -f -
+
+      - name: Wait for the preview to be ready
+        run: |
+          kubectl -n ${{ steps.ns.outputs.namespace }} rollout status deployment/todo --timeout=300s
+          kubectl -n ${{ steps.ns.outputs.namespace }} rollout status deployment/todo-backend --timeout=300s
