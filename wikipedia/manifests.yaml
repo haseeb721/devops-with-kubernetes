@@ -1,0 +1,87 @@
+# Exercise 5.4: Wikipedia with an init container + a sidecar.
+# The init container fetches the Kubernetes Wikipedia page into a
+# shared emptyDir volume; nginx serves it. A sidecar container sleeps
+# a random 300-900s, then replaces the page with a random Wikipedia
+# article (Special:Random), so the served page changes over time.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wikipedia
+  namespace: exercises
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wikipedia
+  template:
+    metadata:
+      labels:
+        app: wikipedia
+    spec:
+      volumes:
+        - name: html
+          emptyDir: {}
+      initContainers:
+        - name: fetch
+          image: curlimages/curl:8.5.0
+          command:
+            - sh
+            - -c
+            - curl -s -L -o /usr/share/nginx/html/index.html https://en.wikipedia.org/wiki/Kubernetes
+          volumeMounts:
+            - name: html
+              mountPath: /usr/share/nginx/html
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+      containers:
+        - name: nginx
+          image: nginx:alpine
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - name: html
+              mountPath: /usr/share/nginx/html
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+        - name: refresher
+          image: curlimages/curl:8.5.0
+          command:
+            - sh
+            - -c
+            - |
+              while true; do
+                sleep $((300 + RANDOM % 601))
+                curl -s -L -o /usr/share/nginx/html/index.html https://en.wikipedia.org/wiki/Special:Random
+              done
+          volumeMounts:
+            - name: html
+              mountPath: /usr/share/nginx/html
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wikipedia
+  namespace: exercises
+spec:
+  selector:
+    app: wikipedia
+  ports:
+    - port: 80
+      targetPort: 80
