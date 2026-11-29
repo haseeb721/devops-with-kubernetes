@@ -1,0 +1,79 @@
+# Exercise 3.1: Pingpong, GKE-ready manifests.
+# Changes vs the local (exercises) manifests:
+# - Service type LoadBalancer (GKE provisions a cloud load balancer;
+#   locally it stays <pending>, so verification uses port-forward).
+# - Plain Deployment (not the Argo Rollouts Rollout) — the Rollout CRD
+#   is not installed on a fresh GKE cluster.
+# - Namespace gke-test (scratch namespace for the local verification).
+# The image still points at the local registry: on GKE it must first be
+# pushed to Artifact Registry (see gke/README.md). The actual GKE
+# deployment is BLOCKED (no GCP account / billing).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pingpong
+  namespace: gke-test
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pingpong
+  template:
+    metadata:
+      labels:
+        app: pingpong
+    spec:
+      containers:
+        - name: pingpong
+          image: k3d-registry.localhost:5000/pingpong:4.1
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PORT
+              value: "3001"
+            - name: PGHOST
+              valueFrom:
+                configMapKeyRef:
+                  name: postgres-config
+                  key: PGHOST
+            - name: PGPORT
+              valueFrom:
+                configMapKeyRef:
+                  name: postgres-config
+                  key: PGPORT
+            - name: PGUSER
+              valueFrom:
+                configMapKeyRef:
+                  name: postgres-config
+                  key: PGUSER
+            - name: PGDATABASE
+              valueFrom:
+                configMapKeyRef:
+                  name: postgres-config
+                  key: PGDATABASE
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+          ports:
+            - containerPort: 3001
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 3001
+            initialDelaySeconds: 2
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pingpong-svc
+  namespace: gke-test
+spec:
+  type: LoadBalancer
+  selector:
+    app: pingpong
+  ports:
+    - port: 3001
+      protocol: TCP
+      targetPort: 3001

@@ -1,0 +1,94 @@
+# Exercise 3.1: Postgres for the GKE-ready pingpong, GKE-ready changes:
+# - NO storageClassName on the volumeClaimTemplate, so GKE uses its
+#   default StorageClass (standard-rwo) instead of the local `local-path`.
+# - The volumeMount uses subPath: postgres, so initdb initialises an
+#   empty subdirectory instead of the volume root: a fresh GKE PD
+#   contains a lost+found directory at its root, and initdb refuses a
+#   non-empty data directory ("data directory ... has invalid
+#   permissions" / "directory is not empty"). With subPath the data
+#   lives in <volume>/postgres, which starts empty.
+# - ConfigMap / Secret copied from the exercises postgres (same values).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-config
+  namespace: gke-test
+data:
+  PGHOST: "postgres-svc"
+  PGPORT: "5432"
+  PGUSER: "postgres"
+  PGDATABASE: "postgres"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres-secret
+  namespace: gke-test
+type: Opaque
+stringData:
+  POSTGRES_PASSWORD: example
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-svc
+  namespace: gke-test
+spec:
+  clusterIP: None
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      protocol: TCP
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres-ss
+  namespace: gke-test
+spec:
+  serviceName: postgres-svc
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:18-alpine
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: postgres-config
+                  key: PGUSER
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: postgres-config
+                  key: PGDATABASE
+          ports:
+            - containerPort: 5432
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql
+              subPath: postgres
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
