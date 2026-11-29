@@ -1,4 +1,4 @@
-"""Todo backend service - MOOC.fi DevOps with Kubernetes, Chapter 3 (ex. 2.8).
+"""Todo backend service - MOOC.fi DevOps with Kubernetes, Chapter 5 (ex. 4.1).
 
 The todo application (the course project) is split in two: the todo app
 serves the HTML page and the hourly picture, this service owns the todo
@@ -10,6 +10,9 @@ port, user, database) and the todo-postgres-secret Secret (password).
   GET  /todos  -> JSON list of {"id": int, "content": str}
   POST /todos  -> form field "todo" (or "content", or JSON {"todo": ...}),
                  creates a todo, answers 201 + the created todo as JSON.
+  GET  /healthz -> 200 "ok" when a SELECT 1 against the database succeeds
+                 (readiness probe, ex. 4.1); reconnects once if the pooled
+                 connection went stale, otherwise 503.
 Written from scratch for this course; psycopg2 is the only extra dependency.
 """
 import json
@@ -80,9 +83,35 @@ def add_todo(content):
         return {"id": row[0], "content": row[1]}
 
 
+def db_ok():
+    """True when the database answers SELECT 1; reconnect once if stale."""
+    global conn
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1")
+            return cur.fetchone()[0] == 1
+    except Exception:  # noqa: BLE001 - connection may have gone stale
+        try:
+            conn = connect()
+            with conn.cursor() as cur:
+                cur.execute("SELECT 1")
+                return cur.fetchone()[0] == 1
+        except Exception:  # noqa: BLE001 - database genuinely down
+            return False
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path in ("/todos", "/"):
+        if self.path == "/healthz":
+            with lock:
+                ok = db_ok()
+            body = b"ok\n" if ok else b"db unavailable\n"
+            self.send_response(200 if ok else 503)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif self.path in ("/todos", "/"):
             with lock:
                 body = json.dumps(list_todos()).encode()
             self.send_response(200)

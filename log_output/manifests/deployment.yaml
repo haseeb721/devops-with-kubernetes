@@ -18,7 +18,7 @@ spec:
           emptyDir: {}
       containers:
         - name: log-output-writer
-          image: k3d-registry.localhost:5000/log-output:2.1
+          image: k3d-registry.localhost:5000/log-output:4.1
           imagePullPolicy: IfNotPresent
           env:
             - name: MODE
@@ -29,7 +29,7 @@ spec:
             - name: shared-files
               mountPath: /usr/src/app/files
         - name: log-output-reader
-          image: k3d-registry.localhost:5000/log-output:2.1
+          image: k3d-registry.localhost:5000/log-output:4.1
           imagePullPolicy: IfNotPresent
           env:
             - name: MODE
@@ -50,3 +50,11 @@ spec:
           volumeMounts:
             - name: shared-files
               mountPath: /usr/src/app/files
+          # Exercise 4.1: readiness probe (the writer has no HTTP server,
+          # so only the reader container gets a probe).
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 3000
+            initialDelaySeconds: 2
+            periodSeconds: 5

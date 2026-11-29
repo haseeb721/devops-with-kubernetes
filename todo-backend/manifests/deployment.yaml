@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: todo-backend
-          image: k3d-registry.localhost:5000/todo-backend:2.8
+          image: k3d-registry.localhost:5000/todo-backend:4.1
           imagePullPolicy: IfNotPresent
           env:
             - name: PORT
@@ -50,3 +50,11 @@ spec:
                   key: POSTGRES_PASSWORD
           ports:
             - containerPort: 2345
+          # Exercise 4.1: readiness probe; /healthz checks the database,
+          # so the pod only receives traffic once Postgres is reachable.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 2345
+            initialDelaySeconds: 5
+            periodSeconds: 5

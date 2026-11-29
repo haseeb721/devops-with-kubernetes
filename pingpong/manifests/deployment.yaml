@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: pingpong
-          image: k3d-registry.localhost:5000/pingpong:2.7
+          image: k3d-registry.localhost:5000/pingpong:4.1
           imagePullPolicy: IfNotPresent
           env:
             - name: PORT
@@ -47,3 +47,11 @@ spec:
                   key: POSTGRES_PASSWORD
           ports:
             - containerPort: 3001
+          # Exercise 4.1: readiness probe; /healthz checks the database,
+          # so the pod only receives traffic once Postgres is reachable.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 3001
+            initialDelaySeconds: 5
+            periodSeconds: 5

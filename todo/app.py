@@ -1,4 +1,4 @@
-"""Todo application (the course project) - MOOC.fi DevOps with Kubernetes, Ch. 3.
+"""Todo application (the course project) - MOOC.fi DevOps with Kubernetes, Ch. 5.
 
 - Prints "Server started in port NNNN" on startup (ex. 1.2, PORT env var)
 - GET / returns a simple HTML page (ex. 1.5)
@@ -7,6 +7,7 @@
   Since ex. 2.2 the todo items live in the separate todo-backend service
   (TODO_BACKEND_URL): GET / fetches them from there and POST /todos is
   forwarded to it; the app itself only serves the page and the picture.
+- GET /healthz answers 200 "ok" for the readiness probe (ex. 4.1).
 Written from scratch for this course; Python standard library only.
 """
 import html
@@ -63,6 +64,14 @@ def fetch_todos():
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/healthz":
+            body = b"ok\n"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.path == "/image.jpg":
             if os.path.exists(IMAGE_FILE):
                 with open(IMAGE_FILE, "rb") as f:

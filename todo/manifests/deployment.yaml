@@ -19,7 +19,7 @@ spec:
             claimName: todo-image-claim
       containers:
         - name: todo
-          image: k3d-registry.localhost:5000/todo:2.2
+          image: k3d-registry.localhost:5000/todo:4.1
           imagePullPolicy: IfNotPresent
           env:
             - name: PORT
@@ -41,3 +41,10 @@ spec:
           volumeMounts:
             - name: todo-image
               mountPath: /usr/src/app/files
+          # Exercise 4.1: readiness probe.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 3000
+            initialDelaySeconds: 2
+            periodSeconds: 5

@@ -1,4 +1,4 @@
-"""Log output application - MOOC.fi DevOps with Kubernetes, Chapter 3.
+"""Log output application - MOOC.fi DevOps with Kubernetes, Chapter 5.
 
 Modes (env MODE):
   log    - print "<timestamp>: <hash>" every 5 seconds (exercises 1.1-1.9)
@@ -9,6 +9,7 @@ When PORT > 0 an HTTP server answers GET / and /status with the current
 timestamp and hash, plus "Ping / Pongs: N" (ex. 1.7). Since ex. 2.1 the
 pong count is fetched over HTTP from the Ping-pong app (PINGPONG_URL)
 instead of being read from a shared volume file.
+GET /healthz answers 200 "ok" for the readiness probe (ex. 4.1).
 Written from scratch for this course; Python standard library only.
 """
 import os
@@ -43,7 +44,14 @@ def read_count():
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path in ("/", "/status"):
+        if self.path == "/healthz":
+            body = b"ok\n"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif self.path in ("/", "/status"):
             body = f"{now_iso()}: {HASH}\n"
             n = read_count()
             if n is not None:

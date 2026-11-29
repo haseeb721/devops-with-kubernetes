@@ -1,4 +1,4 @@
-"""Ping-pong application - MOOC.fi DevOps with Kubernetes, Chapter 3 (ex. 2.7).
+"""Ping-pong application - MOOC.fi DevOps with Kubernetes, Chapter 5 (ex. 4.1).
 
 GET /pingpong answers "pong N" and increases the counter, GET /pongs
 answers the current counter value without incrementing it (for the
@@ -6,6 +6,9 @@ Log output app). Since ex. 2.7 the counter lives in a Postgres database
 (StatefulSet postgres-ss, ex. 2.7) instead of memory, so it survives pod
 restarts. Connection settings come from the postgres-config ConfigMap
 (host, port, user, database) and the postgres-secret Secret (password).
+GET /healthz answers 200 "ok" when a SELECT 1 against the database
+succeeds (readiness probe, ex. 4.1); it reconnects once if the pooled
+connection went stale, otherwise 503.
 Written from scratch for this course; psycopg2 is the only extra dependency.
 """
 import os
@@ -64,9 +67,35 @@ def bump_count():
         return cur.fetchone()[0]
 
 
+def db_ok():
+    """True when the database answers SELECT 1; reconnect once if stale."""
+    global conn
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1")
+            return cur.fetchone()[0] == 1
+    except Exception:  # noqa: BLE001 - connection may have gone stale
+        try:
+            conn = connect()
+            with conn.cursor() as cur:
+                cur.execute("SELECT 1")
+                return cur.fetchone()[0] == 1
+        except Exception:  # noqa: BLE001 - database genuinely down
+            return False
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path == "/pongs":
+        if self.path == "/healthz":
+            with lock:
+                ok = db_ok()
+            body = b"ok\n" if ok else b"db unavailable\n"
+            self.send_response(200 if ok else 503)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif self.path == "/pongs":
             with lock:
                 body = str(read_count()).encode()
             self.send_response(200)
