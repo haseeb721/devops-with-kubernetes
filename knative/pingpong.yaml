@@ -1,0 +1,25 @@
+# Exercise 5.7: pingpong as a Knative Service (namespace serverless).
+# Same app + Postgres counter as the exercises pingpong (Rollout), but
+# serverless: it scales to zero and Knative injects PORT, so no PORT env
+# is set here. PGHOST is the full DNS name of the exercises Postgres.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: pingpong
+  namespace: serverless
+spec:
+  template:
+    spec:
+      containers:
+        - image: k3d-registry.localhost:5000/pingpong:4.1
+          env:
+            - name: PGHOST
+              value: "postgres-svc.exercises.svc.cluster.local"
+            - name: PGPORT
+              value: "5432"
+            - name: PGUSER
+              value: "postgres"
+            - name: PGDATABASE
+              value: "postgres"
+            - name: PGPASSWORD
+              value: "example"
