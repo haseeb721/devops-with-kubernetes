@@ -1,0 +1,44 @@
+# Exercise 3.3: HTTPRoute replacing the shared-ingress.
+# /pingpong, /pongs and /counter -> pingpong-svc:3001; / -> log-output-svc:3000.
+# The pingpong rules come first: / (Prefix) matches everything, so it
+# must be last, otherwise it would swallow /pingpong.
+# NOTE: the pingpong app has no /counter endpoint (it serves /pingpong,
+# /pongs and /healthz), so /counter routes to pingpong-svc but the app
+# answers 404 for it; the route exists because the exercise specifies it.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: exercises-routes
+  namespace: exercises
+spec:
+  parentRefs:
+    - name: exercises-gateway
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /pingpong
+      backendRefs:
+        - name: pingpong-svc
+          port: 3001
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /pongs
+      backendRefs:
+        - name: pingpong-svc
+          port: 3001
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /counter
+      backendRefs:
+        - name: pingpong-svc
+          port: 3001
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: log-output-svc
+          port: 3000
