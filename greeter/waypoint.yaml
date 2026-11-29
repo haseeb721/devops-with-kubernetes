@@ -1,0 +1,15 @@
+# Exercise 5.3: ambient waypoint for the exercises namespace. Creating a
+# Gateway with gatewayClassName istio-waypoint deploys a waypoint proxy
+# for the namespace; traffic to Services in the namespace (e.g. greeter)
+# then goes through it, where HTTPRoutes apply.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: waypoint
+  namespace: exercises
+spec:
+  gatewayClassName: istio-waypoint
+  listeners:
+    - name: mesh
+      port: 15008
+      protocol: HBONE

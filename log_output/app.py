@@ -24,12 +24,25 @@ HASH = str(uuid.uuid4())
 MODE = os.environ.get("MODE", "log")
 LOG_FILE = os.environ.get("LOG_FILE", "/usr/src/app/files/timestamp.txt")
 PINGPONG_URL = os.environ.get("PINGPONG_URL", "")
+GREETER_URL = os.environ.get("GREETER_URL", "")
 MESSAGE = os.environ.get("MESSAGE", "")
 PORT = int(os.environ.get("PORT", "0"))
 
 
 def now_iso():
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def read_greeting():
+    # Exercise 5.3: fetch the greeter /status (through the ambient
+    # waypoint, which splits 75/25 between greeter-v1 and greeter-v2).
+    if not GREETER_URL:
+        return None
+    try:
+        with urllib.request.urlopen(GREETER_URL, timeout=2) as r:
+            return r.read().decode().strip()
+    except Exception:  # noqa: BLE001 - greeter may be down, omit the line
+        return None
 
 
 def read_count():
@@ -58,6 +71,10 @@ class Handler(BaseHTTPRequestHandler):
                 body += f"Ping / Pongs: {n}\n"
             if self.path == "/status" and MESSAGE:
                 body += f"Message: {MESSAGE}\n"
+            if self.path == "/status":
+                g = read_greeting()
+                if g is not None:
+                    body += f"Greetings: {g}\n"
             data = body.encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/plain")

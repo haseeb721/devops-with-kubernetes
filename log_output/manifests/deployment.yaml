@@ -18,7 +18,7 @@ spec:
           emptyDir: {}
       containers:
         - name: log-output-writer
-          image: k3d-registry.localhost:5000/log-output:4.1
+          image: k3d-registry.localhost:5000/log-output:5.3
           imagePullPolicy: IfNotPresent
           env:
             - name: MODE
@@ -29,7 +29,7 @@ spec:
             - name: shared-files
               mountPath: /usr/src/app/files
         - name: log-output-reader
-          image: k3d-registry.localhost:5000/log-output:4.1
+          image: k3d-registry.localhost:5000/log-output:5.3
           imagePullPolicy: IfNotPresent
           env:
             - name: MODE
@@ -38,6 +38,8 @@ spec:
               value: "/usr/src/app/files/timestamp.txt"
             - name: PINGPONG_URL
               value: "http://pingpong-svc:3001/pongs"
+            - name: GREETER_URL
+              value: "http://greeter/status"
             - name: MESSAGE
               valueFrom:
                 configMapKeyRef:

@@ -1,0 +1,22 @@
+# Exercise 5.3: split traffic to the greeter Service 75/25 between
+# greeter-v1 and greeter-v2. In ambient mode the HTTPRoute attaches to
+# the Service (parentRef kind Service); the namespace waypoint applies it.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: greeter
+  namespace: exercises
+spec:
+  parentRefs:
+    - group: ""
+      kind: Service
+      name: greeter
+      port: 80
+  rules:
+    - backendRefs:
+        - name: greeter-v1
+          port: 80
+          weight: 75
+        - name: greeter-v2
+          port: 80
+          weight: 25

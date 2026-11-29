@@ -1,0 +1,121 @@
+# Exercise 5.3: greeter v1 + v2 Deployments and their Services, plus the
+# frontend Service `greeter` that clients call (the ambient waypoint
+# applies the HTTPRoute split to traffic for it).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: greeter-v1
+  namespace: exercises
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: greeter
+      version: v1
+  template:
+    metadata:
+      labels:
+        app: greeter
+        version: v1
+    spec:
+      containers:
+        - name: greeter
+          image: k3d-registry.localhost:5000/greeter:5.3
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: GREETING
+              value: "Hello from greeter v1"
+            - name: VERSION
+              value: "v1"
+            - name: PORT
+              value: "3000"
+          ports:
+            - containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 3000
+            initialDelaySeconds: 2
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: greeter-v1
+  namespace: exercises
+spec:
+  selector:
+    app: greeter
+    version: v1
+  ports:
+    - port: 80
+      targetPort: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: greeter-v2
+  namespace: exercises
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: greeter
+      version: v2
+  template:
+    metadata:
+      labels:
+        app: greeter
+        version: v2
+    spec:
+      containers:
+        - name: greeter
+          image: k3d-registry.localhost:5000/greeter:5.3
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: GREETING
+              value: "Hello from greeter v2"
+            - name: VERSION
+              value: "v2"
+            - name: PORT
+              value: "3000"
+          ports:
+            - containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 3000
+            initialDelaySeconds: 2
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: greeter-v2
+  namespace: exercises
+spec:
+  selector:
+    app: greeter
+    version: v2
+  ports:
+    - port: 80
+      targetPort: 3000
+---
+# Frontend Service: what clients (e.g. the log-output reader) call.
+# It selects both versions; the waypoint + HTTPRoute decide the split.
+# The istio.io/use-waypoint label is REQUIRED: without it the HTTPRoute
+# is not respected ("istio.io/use-waypoint label missing from parent and
+# parent namespace; in ambient mode, route will not be respected").
+apiVersion: v1
+kind: Service
+metadata:
+  name: greeter
+  namespace: exercises
+  labels:
+    istio.io/use-waypoint: waypoint
+spec:
+  selector:
+    app: greeter
+  ports:
+    - port: 80
+      targetPort: 3000
