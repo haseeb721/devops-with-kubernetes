@@ -58,3 +58,18 @@ spec:
               port: 3000
             initialDelaySeconds: 2
             periodSeconds: 5
+          # Exercise 4.2: startup probe delays liveness/readiness
+          # until the container has started; liveness restarts it if
+          # /healthz ever stops answering.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 3000
+            failureThreshold: 30
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 10
